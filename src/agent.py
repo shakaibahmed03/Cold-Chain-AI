@@ -28,6 +28,9 @@ SYSTEM_PROMPT = SystemMessage(
      "system_prompt.txt").read_text()
 )
 
+# How many recent user questions (with their tool calls and answers) the model sees
+MAX_TURNS = 5
+
 class AgentState(TypedDict):
 
     # Store conversation history and append new messages
@@ -52,8 +55,11 @@ def build_agent(tools=TOOLS):
         llm = llm.with_fallbacks([backup])
 
     def reasoning_node(state: AgentState):
-        # Send system instructions and conversation to the LLM
-        response = llm.invoke([SYSTEM_PROMPT] + state["messages"])
+        # Send only the last MAX_TURNS questions; cutting at a question never splits a tool call from its result
+        msgs = state["messages"]
+        starts = [i for i, m in enumerate(msgs) if m.type == "human"]
+        recent = msgs[starts[-MAX_TURNS]:] if len(starts) > MAX_TURNS else msgs
+        response = llm.invoke([SYSTEM_PROMPT] + recent)
         return {"messages": [response]}
 
     builder = StateGraph(AgentState)
