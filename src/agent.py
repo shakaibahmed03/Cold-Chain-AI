@@ -3,10 +3,11 @@ from typing import Annotated, TypedDict
 
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_openai import ChatOpenAI
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
+from psycopg_pool import ConnectionPool
 
 from src import config
 from src.tools import (
@@ -37,8 +38,17 @@ class AgentState(TypedDict):
     messages: Annotated[list[BaseMessage], add_messages]
 
 
-def build_agent(tools=TOOLS):
-    """Build the agent with any tools: real ones for the app, fake ones for tests."""
+# Save chats in Postgres so they survive restarts.
+# A pool reuses open connections; LangGraph needs autocommit and no prepared statements.
+def postgres_checkpointer() -> PostgresSaver:
+    pool = ConnectionPool(config.POSTGRES_URL, kwargs={"autocommit": True, "prepare_threshold": 0})
+    saver = PostgresSaver(pool)
+    saver.setup()  # creates LangGraph's tables the first time; safe to run again
+    return saver
+
+
+def build_agent(tools=TOOLS, checkpointer=None):
+    """Build the agent. App: real tools + Postgres memory. Tests: fake tools + in-memory storage."""
 
     # Main model: give up after 30s (default is 10 min); retry twice with growing waits on errors
     llm = ChatOpenAI(model=config.OPENAI_MODEL, timeout=30, max_retries=2).bind_tools(tools)
@@ -69,8 +79,4 @@ def build_agent(tools=TOOLS):
     builder.add_conditional_edges("reasoner", tools_condition)  # tool call? -> tools, else end
     builder.add_edge("tools", "reasoner")                       # after tools, think again
     # Stop runaway loops at 15 steps (~7 tool rounds); LangGraph's default is 10,007
-    return builder.compile(checkpointer=MemorySaver()).with_config(recursion_limit=15)
-
-
-# Real tools, so the UI works exactly as before
-agent = build_agent()
+    return builder.compile(checkpointer=checkpointer or postgres_checkpointer()).with_config(recursion_limit=15)

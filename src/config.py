@@ -15,6 +15,7 @@ FALLBACK_API_KEY = os.getenv("FALLBACK_API_KEY")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 PINECONE_INDEX = os.getenv("PINECONE_INDEX", "cold-chain-sop")
 REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+POSTGRES_URL = os.getenv("POSTGRES_URL")
 
 
 # Reusable function to build a database connection URL

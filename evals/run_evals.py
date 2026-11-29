@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from langchain_core.tools import tool
+from langgraph.checkpoint.memory import MemorySaver
 from sqlalchemy import create_engine, text
 
 from src import config
@@ -93,8 +94,8 @@ def main():
     # Keep only the first N questions if a limit was given
     cases = cases[: args.limit]
 
-    # Build the agent with the fake weather tool
-    agent = build_agent([query_telemetry_db, fake_weather, search_compliance_sop])
+    # Fake weather tool + in-memory storage, so old eval runs don't leak into new ones
+    agent = build_agent([query_telemetry_db, fake_weather, search_compliance_sop], checkpointer=MemorySaver())
 
     # Run every question N times and print each result live
     results = []

@@ -18,8 +18,8 @@ st.set_page_config(
 # Load and reuse the agent across Streamlit reruns
 @st.cache_resource
 def load_agent():
-    from src.agent import agent
-    return agent
+    from src.agent import build_agent
+    return build_agent()
 
 
 # Database engine for viewing audit logs
