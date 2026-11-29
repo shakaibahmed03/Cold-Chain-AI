@@ -37,8 +37,19 @@ class AgentState(TypedDict):
 def build_agent(tools=TOOLS):
     """Build the agent with any tools: real ones for the app, fake ones for tests."""
 
-    # Make tool definitions available to the model
-    llm = ChatOpenAI(model=config.OPENAI_MODEL).bind_tools(tools)
+    # Main model: give up after 30s (default is 10 min); retry twice with growing waits on errors
+    llm = ChatOpenAI(model=config.OPENAI_MODEL, timeout=30, max_retries=2).bind_tools(tools)
+
+    # If the main model still fails, switch to the backup model (only if one is set in .env)
+    if config.FALLBACK_MODEL:
+        backup = ChatOpenAI(
+            model=config.FALLBACK_MODEL,
+            base_url=config.FALLBACK_BASE_URL,  # points the OpenAI client at Groq instead
+            api_key=config.FALLBACK_API_KEY,
+            timeout=30,
+            max_retries=2,
+        ).bind_tools(tools)
+        llm = llm.with_fallbacks([backup])
 
     def reasoning_node(state: AgentState):
         # Send system instructions and conversation to the LLM
@@ -51,7 +62,8 @@ def build_agent(tools=TOOLS):
     builder.add_edge(START, "reasoner")                         # start with the LLM
     builder.add_conditional_edges("reasoner", tools_condition)  # tool call? -> tools, else end
     builder.add_edge("tools", "reasoner")                       # after tools, think again
-    return builder.compile(checkpointer=MemorySaver())          # with conversation memory
+    # Stop runaway loops at 15 steps (~7 tool rounds); LangGraph's default is 10,007
+    return builder.compile(checkpointer=MemorySaver()).with_config(recursion_limit=15)
 
 
 # Real tools, so the UI works exactly as before
