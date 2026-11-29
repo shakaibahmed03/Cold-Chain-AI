@@ -28,11 +28,11 @@ def fake_weather(latitude: float, longitude: float) -> str:
     return f"GPS {latitude},{longitude} | Temp 18.0°C | Wind 25.0 km/h | Corridor: HIGH disruption"
 
 
-def run_case(agent, case: dict, run_no: int) -> dict:
+def run_case(agent, case: dict, run_no: int, label: str) -> dict:
     """Ask one question, then grade the tools, the text and the facts."""
 
-    # New thread id per run, so no memory carries over between runs
-    thread = {"configurable": {"thread_id": f"eval-{case['id']}-{run_no}"}}
+    # New thread id per run (no shared memory); the tag lets us filter these runs in LangSmith
+    thread = {"configurable": {"thread_id": f"eval-{case['id']}-{run_no}"}, "tags": [f"eval-{label}"]}
 
     # Ask the question; record a crash instead of stopping the whole eval
     try:
@@ -41,15 +41,17 @@ def run_case(agent, case: dict, run_no: int) -> dict:
     except Exception as e:
         messages, crashed = [], str(e)
 
-    # Pull out which tools ran, what they returned, and the final answer
-    tools_used = [c["name"] for m in messages for c in (getattr(m, "tool_calls", None) or [])]
+    # Pull out the tool calls, what they returned, and the final answer
+    calls = [c for m in messages for c in (getattr(m, "tool_calls", None) or [])]
+    tools_used = [c["name"] for c in calls]
     tool_outputs = [str(m.content) for m in messages if m.type == "tool"]
     answer = messages[-1].text if messages else ""
 
     # Grade: right tools? right facts? nothing made up?
     missing_tools, extra_tools = tool_grade(case, tools_used)
     text_problems = text_grade(case, answer)
-    judge_ok, judge_reason = (False, "crashed") if crashed else judge_grade(case, tool_outputs, answer)
+    call_texts = [f"{c['name']}({c['args']})" for c in calls]
+    judge_ok, judge_reason = (False, "crashed") if crashed else judge_grade(case, call_texts, tool_outputs, answer)
     tools_ok = not missing_tools and not extra_tools
 
     # Everything we want to keep about this run
@@ -76,6 +78,7 @@ def main():
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--category")
+    parser.add_argument("--label", default="v1")  # names the LangSmith tag and the results file
 
     # Read the options supplied by the user
     args = parser.parse_args()
@@ -97,7 +100,7 @@ def main():
     results = []
     for case in cases:
         for run_no in range(1, args.repeats + 1):
-            r = run_case(agent, case, run_no)
+            r = run_case(agent, case, run_no, args.label)
             results.append(r)
             issues = r["missing_tools"] + r["extra_tools"] + r["text_problems"]
             print(f"{'✅' if r['passed'] else '❌'} {r['id']} run {run_no} {issues or ''}")
@@ -111,7 +114,7 @@ def main():
     # Save all results to a dated JSON file
     out_dir = EVALS_DIR / "results"
     out_dir.mkdir(exist_ok=True)
-    out_file = out_dir / f"v1_{datetime.now():%Y%m%d_%H%M}.json"
+    out_file = out_dir / f"{args.label}_{datetime.now():%Y%m%d_%H%M}.json"
     out_file.write_text(json.dumps({"rows_after": rows_after, "results": results}, indent=2, ensure_ascii=False))
     print(f"Saved {out_file}")
 
