@@ -16,6 +16,10 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 PINECONE_INDEX = os.getenv("PINECONE_INDEX", "cold-chain-sop")
 REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
 POSTGRES_URL = os.getenv("POSTGRES_URL")
+# Login: secret used to sign tokens, and the two demo account passwords
+JWT_SECRET = os.getenv("JWT_SECRET")
+DISPATCHER_PASSWORD = os.getenv("DISPATCHER_PASSWORD")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
 
 # Reusable function to build a database connection URL
