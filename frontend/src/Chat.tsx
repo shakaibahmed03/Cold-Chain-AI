@@ -6,7 +6,7 @@ import { streamChat } from './api'
 // One chat bubble; assistant bubbles also list the tools used to answer
 type Message = { role: 'user' | 'assistant'; text: string; steps: string[] }
 
-export default function Chat({ token, onLogout }: { token: string; onLogout: () => void }) {
+export default function Chat({ token, onLogout, onOpenAudit }: { token: string; onLogout: () => void; onOpenAudit?: () => void }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [threadId, setThreadId] = useState<string | null>(null)
@@ -48,7 +48,11 @@ export default function Chat({ token, onLogout }: { token: string; onLogout: () 
     <div className="flex h-screen flex-col bg-slate-900 text-white">
       <header className="flex items-center justify-between border-b border-slate-700 p-4">
         <h1 className="font-semibold">🧊 Cold-Chain Dispatch</h1>
-        <button onClick={onLogout} className="text-sm text-slate-400 hover:text-white">Log out</button>
+        <div className="space-x-4 text-sm">
+          {/* Only admins get this button; the server also blocks non-admins with 403 */}
+          {onOpenAudit && <button onClick={onOpenAudit} className="text-slate-400 hover:text-white">Audit log</button>}
+          <button onClick={onLogout} className="text-slate-400 hover:text-white">Log out</button>
+        </div>
       </header>
 
       <main className="flex-1 space-y-4 overflow-y-auto p-4">

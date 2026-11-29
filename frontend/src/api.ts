@@ -42,3 +42,29 @@ export async function streamChat(
     }
   }
 }
+
+// The JWT's middle part says who you are; read the role to decide what to show.
+// (The server still checks the role on every request; this only hides buttons.)
+export function roleFromToken(token: string): string {
+  const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+  return JSON.parse(atob(payload)).role
+}
+
+// One row of the audit log, as returned by GET /audit
+export type AuditRow = {
+  LogID: number
+  LoggedAt: string
+  SessionID: string
+  EventType: string
+  ToolName: string | null
+  Content: string | null
+}
+
+// Admins only: the latest 100 audit records
+export async function getAudit(token: string): Promise<AuditRow[]> {
+  const res = await fetch('/api/audit', { headers: { Authorization: `Bearer ${token}` } })
+  if (res.status === 401) throw new Error('expired')
+  if (res.status === 403) throw new Error('Admins only')
+  if (!res.ok) throw new Error(`Server error ${res.status}`)
+  return res.json()
+}
