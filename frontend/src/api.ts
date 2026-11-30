@@ -43,11 +43,11 @@ export async function streamChat(
   }
 }
 
-// The JWT's middle part says who you are; read the role to decide what to show.
+// The JWT's middle part says who you are; read it to decide what to show.
 // (The server still checks the role on every request; this only hides buttons.)
-export function roleFromToken(token: string): string {
-  const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-  return JSON.parse(atob(payload)).role
+export function tokenInfo(token: string): { user: string; role: string } {
+  const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+  return { user: payload.sub, role: payload.role }
 }
 
 // One row of the audit log, as returned by GET /audit
