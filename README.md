@@ -224,12 +224,3 @@ scripts/        Data and SOP ingestion
 evals/          Dataset, graders, runner, reports
 data/policy/    Incident SOP
 ```
-
----
-
-## Next steps
-
-- Move the legacy database to AWS EC2
-- Docker Compose for a one-command start
-- GitHub Actions running tests and a small eval on every push
-- Deploy on the AWS free tier
