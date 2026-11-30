@@ -4,7 +4,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 
-load_dotenv()
+load_dotenv(override=True)
 
 LEGACY_COLUMNS = {
     "timestamp": "TS_UTC",
